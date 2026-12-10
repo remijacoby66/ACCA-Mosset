@@ -1,0 +1,162 @@
+[index.html](https://github.com/user-attachments/files/36151955/index.html)
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>ACCA Mosset – Battues</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+html,body{height:100%;margin:0}
+.in{width:100%;border:1px solid #cbd5e1;border-radius:10px;padding:6px 8px;background:#f8fafc}
+.btn{color:#fff;font-weight:700;padding:8px 12px;border-radius:10px}
+.card{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:10px}
+label{display:block;font-weight:700;font-size:11px;color:#475569;margin-top:6px}
+.pm{transform:translate(-50%,-100%);width:max-content;text-align:center}
+.pm b{display:block;padding:3px 9px;border-radius:99px;color:#fff;border:2px solid #fff;font:800 12px sans-serif;box-shadow:0 2px 8px #0008}
+.pm i{display:block;margin-top:2px;background:#0f172af0;color:#fde68a;font:700 10px sans-serif;padding:1px 6px;border-radius:5px}
+.lf{background:none!important;border:0!important}
+@media print{body *{visibility:hidden}#v-battue,#v-battue *{visibility:visible}#v-battue{position:fixed;inset:0;background:#fff}.np{display:none!important}}
+</style></head>
+<body class="flex flex-col bg-slate-100 text-slate-900 text-sm" style="height:100dvh">
+<header class="bg-green-900 text-white px-3 py-2 flex items-center justify-between gap-2">
+<div><h1 id="ttl" class="font-extrabold">ACCA MOSSET</h1><p class="text-[11px] text-green-200">66500 · Battues et prélèvements</p></div>
+<input type="date" id="dt" class="text-black rounded px-2 py-1"></header>
+<main class="flex-1 relative overflow-hidden">
+<section id="v-carte" class="absolute inset-0"><div id="map" class="w-full h-full"></div>
+<div class="absolute top-2 left-2 right-2 flex flex-wrap gap-1" style="z-index:1000">
+<select onchange="base(this.value)" class="in" style="width:auto"><option value="hyb">Hybride</option><option value="sat">Satellite</option><option value="topo">Topo</option></select>
+<button class="btn bg-orange-600 shadow" onclick="setMode('post')">+ Poste</button>
+<button class="btn bg-slate-800 shadow" onclick="setMode('zone')">+ Zone</button>
+<button class="btn bg-blue-700 shadow" onclick="loc()">📍 GPS</button></div>
+<div id="bn" class="hidden absolute left-2 right-2 bg-orange-600 text-white p-2 rounded-xl text-xs" style="top:52px;z-index:1000"></div></section>
+<section id="v-postes" class="absolute inset-0 overflow-y-auto p-3 space-y-2 hidden"></section>
+<section id="v-battue" class="absolute inset-0 overflow-y-auto p-3 space-y-2 hidden"></section>
+<section id="v-equipe" class="absolute inset-0 overflow-y-auto p-3 space-y-2 hidden"></section>
+<section id="v-gibier" class="absolute inset-0 overflow-y-auto p-3 space-y-2 hidden"></section>
+<section id="v-histo" class="absolute inset-0 overflow-y-auto p-3 space-y-2 hidden"></section>
+<section id="v-regl" class="absolute inset-0 overflow-y-auto p-3 space-y-2 hidden"></section>
+</main>
+<nav id="nav" class="bg-white border-t flex np"></nav>
+<div id="modal" class="fixed inset-0 hidden bg-black/60 flex items-end justify-center" style="z-index:2000"><div id="mc" class="bg-white w-full max-w-md overflow-y-auto rounded-t-2xl p-4 space-y-1" style="max-height:90dvh"></div></div>
+<div id="lb" onclick="this.classList.add('hidden')" class="fixed inset-0 hidden bg-black/90 flex items-center justify-center p-3" style="z-index:3000"><img id="lbi" class="max-w-full max-h-full"></div>
+<script>
+const K='acca_mosset_v3',$=i=>document.getElementById(i),E=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const now=new Date(),yr=now.getFullYear();
+const BR=[['CEM','Cerf (mâle adulte)'],['CEF','Biche (femelle adulte)'],['CEJ','Jeune cerf (daguet / faon)'],['CHI','Chevreuil']];
+const ANI=[['Cerf','CEM'],['Biche','CEF'],['Daguet','CEJ'],['Faon','CEJ'],['Brocard','CHI'],['Chevrette','CHI'],['Chevrillard','CHI'],['Sanglier','']];
+const COL=[['#DC2626','Rouge'],['#2563EB','Bleu'],['#16A34A','Vert'],['#EA580C','Orange'],['#9333EA','Violet'],['#EAB308','Jaune']];
+const MOS=[[42.6948,2.3155],[42.7075,2.301],[42.7115,2.274],[42.696,2.251],[42.673,2.244],[42.6515,2.2535],[42.6415,2.281],[42.6425,2.316],[42.6475,2.348],[42.653,2.3755],[42.6675,2.3845],[42.6845,2.376],[42.6935,2.3495]];
+const P=(i,n,la,ln)=>({id:'m'+i,numero:'Poste N°'+i,nom:n,zoneId:'',lat:la,lng:ln,notes:'',photo:''});
+const DEF=()=>({name:'ACCA MOSSET',season:(now.getMonth()>=7?yr:yr-1)+'-09-01',
+postes:[P(1,'Col de Jau',42.6882,2.3174),P(2,'Forêt de Cobazet',42.6775,2.332),P(3,'Roc de la Creu',42.6732,2.362),P(4,'Serrat de la Menta',42.6815,2.344),P(5,'Pic de la Pelade',42.6585,2.289),P(6,'Ravin de la Castellane',42.6635,2.359)],
+zones:[],hunters:[],battues:{},tags:BR.map(([c,l])=>({c,l,q:0})),kills:[]});
+let s;try{s=JSON.parse(localStorage.getItem(K))}catch(e){}s=s||DEF();
+let D=new Date(Date.now()-now.getTimezoneOffset()*6e4).toISOString().slice(0,10),map,cur,BL,ML,ZL,DL,tab='carte',mode=null,draft=[],PH='';
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(s))}catch(e){alert('Mémoire pleine : faites une sauvegarde (Réglages) puis supprimez des photos.')}};
+const day=()=>s.battues[D]||(s.battues[D]={secteur:'',consignes:'Tir fichant 30° - gilet fluo - arme déchargée hors poste',as:{}});
+const H=id=>s.hunters.find(h=>h.id==id),hn=h=>h?h.prenom+' '+h.nom:'',fd=d=>d.split('-').reverse().join('/');
+const zname=id=>{const z=s.zones.find(x=>x.id==id);return z?`<span style="color:${z.col}">● ${E(z.nom)}</span>`:''};
+const M=h=>{$('mc').innerHTML=h;$('modal').classList.remove('hidden')},closeM=()=>$('modal').classList.add('hidden'),big=src=>{$('lbi').src=src;$('lb').classList.remove('hidden')};
+const hsel=pid=>{const a=day().as,c=a[pid];return `<select class="in np" onchange="assign('${pid}',this.value)"><option value="">— Libre —</option>${s.hunters.filter(h=>h.id==c||(h.present&&!Object.values(a).includes(h.id))).map(h=>`<option value="${h.id}" ${h.id==c?'selected':''}>${E(hn(h))} (${E(h.role)})</option>`).join('')}</select>`};
+const TABS=[['carte','🗺️','Carte'],['postes','📍','Postes'],['battue','📋','Battue'],['equipe','👥','Équipe'],['gibier','🦌','Gibier'],['histo','📅','Historique'],['regl','⚙️','Réglages']];
+function go(t){tab=t;TABS.forEach(([k])=>$('v-'+k).classList.toggle('hidden',k!=t));
+$('nav').innerHTML=TABS.map(([k,i,l])=>`<button onclick="go('${k}')" class="flex-1 py-1.5 text-[10px] ${k==t?'text-orange-600 font-extrabold border-t-2 border-orange-600':'text-slate-500'}"><div class="text-base">${i}</div>${l}</button>`).join('');
+render();if(t=='carte')setTimeout(()=>map.invalidateSize(),60)}
+function render(){if(R[tab])R[tab]();$('ttl').textContent=s.name;markers()}
+
+/* ---------- CARTE ---------- */
+function initMap(){map=L.map('map',{zoomControl:false}).setView([42.668,2.348],13);L.control.zoom({position:'bottomright'}).addTo(map);
+const g=l=>L.tileLayer('https://mt1.google.com/vt/lyrs='+l+'&x={x}&y={y}&z={z}',{maxZoom:20,attribution:'© Google'});
+BL={hyb:g('y'),sat:g('s'),topo:L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',{maxZoom:17,attribution:'© OpenTopoMap'})};cur=BL.hyb.addTo(map);
+L.polygon(MOS,{color:'#DC2626',weight:4,fillOpacity:.06,interactive:false}).addTo(map);
+ZL=L.layerGroup().addTo(map);DL=L.layerGroup().addTo(map);ML=L.layerGroup().addTo(map);zones();
+map.on('click',e=>{const la=+e.latlng.lat.toFixed(6),ln=+e.latlng.lng.toFixed(6);
+if(mode=='post'){setMode(null);pform(null,la,ln)}else if(mode=='zone'){draft.push([la,ln]);drawDraft()}})}
+function base(k){map.removeLayer(cur);cur=BL[k].addTo(map)}
+function loc(){map.locate({setView:true,maxZoom:16});map.once('locationfound',e=>L.circleMarker(e.latlng,{radius:8,color:'#fff',fillColor:'#2563EB',fillOpacity:1}).addTo(map));map.once('locationerror',()=>alert('GPS indisponible : vérifiez l’autorisation de localisation.'))}
+function markers(){if(!ML)return;ML.clearLayers();s.postes.forEach(p=>{const h=H(day().as[p.id]);
+L.marker([p.lat,p.lng],{icon:L.divIcon({className:'lf',iconSize:[0,0],html:`<div class="pm"><b style="background:${h?'#EA580C':'#2D6A4F'}">${E(p.numero)}${p.photo?' 📷':''}</b>${h?`<i>${E(hn(h))}</i>`:''}</div>`})}).on('click',()=>pform(p.id)).addTo(ML)})}
+function zones(){ZL.clearLayers();s.zones.forEach(z=>L.polygon(z.pts,{color:z.col,weight:3,fillOpacity:.2}).bindTooltip(E(z.nom),{sticky:true}).on('click',e=>{if(mode)return;L.DomEvent.stop(e);if(confirm('Supprimer la zone « '+z.nom+' » ?')){s.zones=s.zones.filter(x=>x!=z);save();zones()}}).addTo(ZL))}
+function setMode(m){if(m&&tab!='carte')go('carte');mode=m;draft=[];DL.clearLayers();const b=$('bn');b.classList.toggle('hidden',!m);
+b.innerHTML=m=='post'?`Touchez la carte pour placer le poste <button onclick="setMode(null)" class="ml-2 bg-black/30 px-2 py-1 rounded">Annuler</button>`
+:m=='zone'?`<div class="font-bold mb-1">Touchez les sommets de la zone (3 minimum)</div><input id="zn" placeholder="Nom de la zone" class="text-black rounded px-2 py-1 w-full mb-1"><div class="flex gap-1"><select id="zc" class="text-black rounded px-1">${COL.map(([c,n])=>`<option value="${c}">${n}</option>`).join('')}</select><button onclick="draft.pop();drawDraft()" class="bg-black/30 px-2 py-1 rounded">↩︎</button><button onclick="endZone()" class="bg-white text-orange-600 font-bold px-2 py-1 rounded">Terminer</button><button onclick="setMode(null)" class="bg-black/30 px-2 py-1 rounded">✕</button></div>`:''}
+function drawDraft(){DL.clearLayers();draft.forEach(p=>L.circleMarker(p,{radius:6,color:'#fff',fillColor:'#EA580C',fillOpacity:1}).addTo(DL));if(draft.length>1)L.polyline(draft,{color:'#EA580C',dashArray:'6'}).addTo(DL)}
+function endZone(){if(draft.length<3)return alert('Posez au moins 3 sommets.');s.zones.push({id:'z'+Date.now(),nom:$('zn').value||'Zone '+(s.zones.length+1),col:$('zc').value,pts:draft.slice()});save();setMode(null);zones()}
+
+/* ---------- POSTES ---------- */
+function photo(inp,img){const f=inp.files[0];if(!f)return;const r=new FileReader();r.onload=e=>{const i=new Image();i.onload=()=>{const c=document.createElement('canvas'),k=Math.min(1,700/Math.max(i.width,i.height));c.width=i.width*k;c.height=i.height*k;c.getContext('2d').drawImage(i,0,0,c.width,c.height);PH=c.toDataURL('image/jpeg',.65);const m=$(img);m.src=PH;m.classList.remove('hidden')};i.src=e.target.result};r.readAsDataURL(f)}
+function pform(id,la,ln){const p=id?s.postes.find(x=>x.id==id):{numero:'Poste N°'+(s.postes.length+1),nom:'',zoneId:'',lat:la,lng:ln,notes:'',photo:''};PH=p.photo;
+M(`<h3 class="font-extrabold text-base">${id?E(p.numero):'Nouveau poste'}</h3>
+<label>Chasseur du ${fd(D)}</label><select id="pf-h" class="in"><option value="">— Libre —</option>${s.hunters.map(h=>`<option value="${h.id}" ${day().as[id]==h.id?'selected':''}>${E(hn(h))}${h.present?'':' (absent)'}</option>`).join('')}</select>
+<div class="grid grid-cols-2 gap-2"><div><label>Numéro</label><input id="pf-n" class="in" value="${E(p.numero)}"></div><div><label>Nom / lieu-dit</label><input id="pf-m" class="in" value="${E(p.nom)}"></div></div>
+<label>Zone</label><select id="pf-z" class="in"><option value="">—</option>${s.zones.map(z=>`<option value="${z.id}" ${p.zoneId==z.id?'selected':''}>${E(z.nom)}</option>`).join('')}</select>
+<div class="grid grid-cols-2 gap-2"><div><label>Latitude</label><input id="pf-la" type="number" step="any" class="in" value="${p.lat}"></div><div><label>Longitude</label><input id="pf-ln" type="number" step="any" class="in" value="${p.lng}"></div></div>
+<button class="btn bg-blue-700 mt-1" onclick="gps()">📍 Ma position GPS</button>
+<label>Consignes de sécurité</label><textarea id="pf-t" rows="2" class="in">${E(p.notes)}</textarea>
+<label>Photo du poste</label><input type="file" accept="image/*" onchange="photo(this,'pf-i')"><img id="pf-i" src="${p.photo}" onclick="big(this.src)" class="${p.photo?'':'hidden'} w-full h-40 object-cover rounded mt-1">
+<div class="flex gap-2 pt-2">${id?`<button class="btn bg-red-600" onclick="delPost('${id}')">Supprimer</button>`:''}<button class="btn bg-slate-300 !text-slate-800 ml-auto" onclick="closeM()">Annuler</button><button class="btn bg-green-900" onclick="savePost('${id||''}')">Enregistrer</button></div>`)}
+function gps(){navigator.geolocation.getCurrentPosition(p=>{$('pf-la').value=+p.coords.latitude.toFixed(6);$('pf-ln').value=+p.coords.longitude.toFixed(6)},()=>alert('GPS indisponible.'),{enableHighAccuracy:true})}
+function savePost(id){const p={numero:$('pf-n').value,nom:$('pf-m').value,zoneId:$('pf-z').value,lat:+$('pf-la').value,lng:+$('pf-ln').value,notes:$('pf-t').value,photo:PH};
+if(!p.lat||!p.lng)return alert('Coordonnées manquantes.');
+if(id)Object.assign(s.postes.find(x=>x.id==id),p);else{p.id=id='m'+Date.now();s.postes.push(p)}
+assign(id,$('pf-h').value,1);closeM();save();render()}
+function delPost(id){if(!confirm('Supprimer ce poste et sa photo ?'))return;s.postes=s.postes.filter(p=>p.id!=id);Object.values(s.battues).forEach(b=>delete b.as[id]);closeM();save();render()}
+function assign(pid,hid,q){const a=day().as;for(const k in a)if(a[k]==hid)delete a[k];if(hid)a[pid]=hid;else delete a[pid];save();if(!q)render()}
+function focusP(id){const p=s.postes.find(x=>x.id==id);go('carte');map.flyTo([p.lat,p.lng],16)}
+const R={
+postes(){$('v-postes').innerHTML=`<div class="flex gap-2"><button class="btn bg-orange-600 flex-1" onclick="setMode('post')">📍 Placer sur la carte</button><button class="btn bg-green-900 flex-1" onclick="pform(null,42.668,2.348)">+ Nouveau</button></div>`
++s.postes.map(p=>`<div class="card ${day().as[p.id]?'border-orange-400':''}"><div class="flex gap-2"><div class="flex-1" onclick="focusP('${p.id}')"><b>${E(p.numero)}</b> ${E(p.nom)}<div class="text-xs">${zname(p.zoneId)}</div></div>${p.photo?`<img src="${p.photo}" onclick="big(this.src)" class="w-16 h-12 object-cover rounded">`:''}</div><div class="flex gap-1 mt-2">${hsel(p.id)}<button class="btn bg-green-900" onclick="pform('${p.id}')">Fiche</button></div></div>`).join('')},
+battue(){const b=day(),n=s.postes.filter(p=>b.as[p.id]).length,tr=s.hunters.filter(h=>h.present&&h.role!='Posté');
+$('v-battue').innerHTML=`<h2 class="font-extrabold text-base">${E(s.name)} – Battue du ${fd(D)}</h2>
+<p class="hidden print:block">Secteur : <b>${E(b.secteur)}</b><br>Consignes : <b>${E(b.consignes)}</b></p>
+<div class="np space-y-2"><input class="in" placeholder="Secteur / traque du jour" value="${E(b.secteur)}" oninput="day().secteur=this.value;save()"><input class="in" placeholder="Consignes et gibier autorisé" value="${E(b.consignes)}" oninput="day().consignes=this.value;save()">
+<div class="flex gap-2"><button class="btn bg-orange-600 flex-1" onclick="draw()">🎲 Tirage au sort</button><button class="btn bg-slate-500" onclick="day().as={};save();render()">Vider</button><button class="btn bg-slate-800" onclick="window.print()">🖨️</button></div></div>
+<div class="text-xs font-bold text-green-900">${n} / ${s.postes.length} postes occupés</div>`
++s.postes.map(p=>`<div class="card flex items-center gap-2"><div class="flex-1"><b>${E(p.numero)}</b> ${E(p.nom)}</div><div class="w-44">${hsel(p.id)}<span class="hidden print:block font-bold">${E(hn(H(b.as[p.id]))||'Libre')}</span></div></div>`).join('')
++`<div class="card bg-amber-50"><b>Traqueurs et chefs de battue présents</b><div class="text-xs mt-1">${tr.map(h=>E(hn(h))+' ('+E(h.role)+')').join(' • ')||'Aucun'}</div></div>
+<button class="btn bg-orange-600 w-full np" onclick="kform()">🦌 Déclarer un prélèvement</button>`},
+equipe(){$('v-equipe').innerHTML=`<form onsubmit="addH(event)" class="card grid grid-cols-2 gap-2"><input id="hn" required placeholder="Nom" class="in"><input id="hp" required placeholder="Prénom" class="in"><input id="ht" type="tel" placeholder="Téléphone" class="in"><select id="hr" class="in"><option>Posté</option><option>Traqueur</option><option>Chef de battue</option></select><button class="btn bg-green-900 col-span-2">+ Ajouter le chasseur</button></form>
+<div class="flex gap-2"><button class="btn bg-green-800" onclick="allP(1)">Tous présents</button><button class="btn bg-slate-500" onclick="allP(0)">Tous absents</button></div>`
++(s.hunters.length?s.hunters.map(h=>`<div class="card flex items-center gap-2 ${h.present?'':'opacity-60'}"><div class="flex-1"><b>${E(hn(h))}</b> <span class="text-xs">(${E(h.role)})</span><div class="text-xs text-slate-500">${E(h.tel)}</div></div><button class="btn ${h.present?'bg-green-800':'bg-slate-400'}" onclick="tp('${h.id}')">${h.present?'Présent':'Absent'}</button><button onclick="delH('${h.id}')">🗑️</button></div>`).join(''):'<p class="text-center text-slate-500 p-4">Aucun chasseur pour le moment. Ajoutez-les avec le formulaire ci-dessus.</p>')},
+gibier(){const kl=s.kills.filter(k=>k.date>=s.season).sort((a,b)=>b.date.localeCompare(a.date));
+$('v-gibier').innerHTML=`<h2 class="font-extrabold text-base">Bracelets restants</h2><p class="text-xs text-slate-500">Saison depuis le ${fd(s.season)}. Saisissez le nombre de bracelets attribués à l’ACCA : le stock baisse à chaque prélèvement.</p><div class="grid grid-cols-2 gap-2">`
++s.tags.map((t,i)=>{const k=s.kills.filter(x=>x.code==t.c&&x.date>=s.season).length,r=t.q-k;return `<div class="card ${t.q&&r<=0?'bg-red-50 border-red-300':''}"><div class="text-xs font-bold text-slate-500">${E(t.c)}</div><div class="font-bold text-xs">${E(t.l)}</div><div class="text-3xl font-extrabold ${t.q&&r<=0?'text-red-600':'text-green-800'}">${r}</div><div class="text-[11px]">restant(s) · ${k} tiré(s)</div><label>Attribués</label><input type="number" min="0" class="in" value="${t.q}" onchange="s.tags[${i}].q=+this.value;save();R.gibier()"></div>`}).join('')
++`</div><button class="btn bg-orange-600 w-full" onclick="kform()">🦌 Déclarer un prélèvement</button><h2 class="font-extrabold text-base pt-2">Prélèvements de la saison (${kl.length})</h2>`+(kl.map(kcard).join('')||'<p class="text-slate-500 text-center p-3">Aucun prélèvement enregistré.</p>')},
+histo(){const ds=[...new Set([...Object.keys(s.battues).filter(d=>Object.keys(s.battues[d].as).length||s.battues[d].secteur),...s.kills.map(k=>k.date)])].sort().reverse();
+$('v-histo').innerHTML=`<h2 class="font-extrabold text-base">Historique des jours de chasse</h2>`+(ds.map(d=>{const b=s.battues[d]||{as:{},secteur:'',consignes:''},ks=s.kills.filter(k=>k.date==d);
+return `<details class="card"><summary class="font-bold">${fd(d)} – ${E(b.secteur||'Battue')} <span class="font-normal text-xs text-slate-500">${Object.keys(b.as).length} posté(s), ${ks.length} prélèvement(s)</span></summary><div class="mt-2 text-xs space-y-1"><div>${E(b.consignes)}</div>`
++Object.entries(b.as).map(([pid,hid])=>{const p=s.postes.find(x=>x.id==pid);return `<div>${E(p?p.numero+' '+p.nom:'Poste supprimé')} → <b>${E(hn(H(hid))||'—')}</b></div>`}).join('')+ks.map(kcard).join('')
++`<button class="btn bg-green-900 mt-1" onclick="D='${d}';$('dt').value=D;go('battue')">Ouvrir ce jour</button></div></details>`}).join('')||'<p class="text-slate-500 text-center p-4">Aucune battue enregistrée pour l’instant.</p>')},
+regl(){$('v-regl').innerHTML=`<div class="card"><label>Nom de l’ACCA</label><input class="in" value="${E(s.name)}" oninput="s.name=this.value;save();$('ttl').textContent=s.name"><label>Début de la saison (pour compter les bracelets)</label><input type="date" class="in" value="${s.season}" onchange="s.season=this.value;save()"></div>
+<div class="card space-y-2"><b>Sauvegarde</b><p class="text-xs">Les données restent dans ce téléphone. Sauvegardez régulièrement, surtout avec beaucoup de photos.</p><button class="btn bg-green-900 w-full" onclick="backup()">⬇️ Sauvegarder (.json)</button><label class="btn bg-slate-200 block text-center" style="color:#1e293b">⬆️ Restaurer (.json)<input type="file" accept=".json" class="hidden" onchange="restore(this)"></label></div>
+<button class="btn bg-red-600 w-full" onclick="if(confirm('Tout effacer sur cet appareil ?')){localStorage.removeItem(K);location.reload()}">Tout réinitialiser</button>`}};
+function draw(){const hs=s.hunters.filter(h=>h.present&&h.role!='Traqueur').sort(()=>Math.random()-.5),ps=[...s.postes].sort(()=>Math.random()-.5);if(!hs.length)return alert('Aucun chasseur posté présent.');const b=day();b.as={};hs.slice(0,ps.length).forEach((h,i)=>b.as[ps[i].id]=h.id);save();render()}
+
+/* ---------- ÉQUIPE ---------- */
+function addH(e){e.preventDefault();s.hunters.push({id:'u'+Date.now(),nom:$('hn').value.trim(),prenom:$('hp').value.trim(),tel:$('ht').value.trim(),role:$('hr').value,present:true});save();render()}
+function tp(id){const h=H(id);h.present=!h.present;save();render()}
+function allP(v){s.hunters.forEach(h=>h.present=!!v);save();render()}
+function delH(id){if(!confirm('Supprimer ce chasseur ?'))return;s.hunters=s.hunters.filter(h=>h.id!=id);Object.values(s.battues).forEach(b=>{for(const k in b.as)if(b.as[k]==id)delete b.as[k]});save();render()}
+
+/* ---------- PRÉLÈVEMENTS ---------- */
+const kcard=k=>`<div class="flex gap-2 items-center bg-slate-50 border rounded-xl p-1.5">${k.photo?`<img src="${k.photo}" onclick="big(this.src)" class="w-14 h-14 object-cover rounded">`:'<div class="w-14 h-14 bg-slate-200 rounded flex items-center justify-center">🦌</div>'}<div class="flex-1 text-xs"><b>${E(k.sp)}</b> ${k.code?'('+E(k.code)+')':''}${k.br?' n°'+E(k.br):''}<br>${fd(k.date)} · ${E(k.poste)} · ${E(k.tireur)}${k.w?' · '+E(k.w)+' kg':''}</div><button onclick="delK('${k.id}')">🗑️</button></div>`;
+function kform(){PH='';M(`<h3 class="font-extrabold text-base">Prélèvement du ${fd(D)}</h3>
+<label>Animal</label><select id="k-a" class="in">${ANI.map(([n,c],i)=>`<option value="${i}">${n}${c?' ('+c+')':' (sans bracelet)'}</option>`).join('')}</select>
+<label>Poste</label><select id="k-p" class="in" onchange="$('k-h').value=day().as[this.value]||''"><option value="">—</option>${s.postes.map(p=>`<option value="${p.id}">${E(p.numero)} ${E(p.nom)}</option>`).join('')}</select>
+<label>Tireur</label><select id="k-h" class="in"><option value="">—</option>${s.hunters.map(h=>`<option value="${h.id}">${E(hn(h))}</option>`).join('')}</select>
+<div class="grid grid-cols-2 gap-2"><div><label>Poids (kg)</label><input id="k-w" type="number" class="in"></div><div><label>N° du bracelet</label><input id="k-b" class="in"></div></div>
+<label>Photo de l’animal</label><input type="file" accept="image/*" onchange="photo(this,'k-i')"><img id="k-i" class="hidden w-full h-40 object-cover rounded mt-1">
+<div class="flex gap-2 pt-2"><button class="btn bg-slate-300 ml-auto" style="color:#1e293b" onclick="closeM()">Annuler</button><button class="btn bg-green-900" onclick="saveKill()">Enregistrer</button></div>`)}
+function saveKill(){const[n,c]=ANI[$('k-a').value],p=s.postes.find(x=>x.id==$('k-p').value),h=H($('k-h').value),t=s.tags.find(x=>x.c==c);
+if(t&&t.q&&t.q-s.kills.filter(x=>x.code==c&&x.date>=s.season).length<=0&&!confirm('Plus de bracelet '+c+' disponible. Enregistrer quand même ?'))return;
+s.kills.push({id:'k'+Date.now(),date:D,sp:n,code:c,poste:p?p.numero+' '+p.nom:'',tireur:hn(h),w:$('k-w').value,br:$('k-b').value,photo:PH});save();closeM();render()}
+function delK(id){if(confirm('Supprimer ce prélèvement ? Le bracelet redevient disponible.')){s.kills=s.kills.filter(k=>k.id!=id);save();render()}}
+
+/* ---------- SAUVEGARDE ---------- */
+function backup(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(s)],{type:'application/json'}));a.download='ACCA_Mosset_'+D+'.json';a.click()}
+function restore(i){const f=i.files[0];if(!f)return;const r=new FileReader();r.onload=e=>{try{const d=JSON.parse(e.target.result);if(!Array.isArray(d.postes)||!Array.isArray(d.hunters))throw 0;s={...DEF(),...d};save();location.reload()}catch(x){alert('Fichier invalide.')}};r.readAsText(f)}
+
+$('dt').value=D;$('dt').onchange=e=>{if(e.target.value){D=e.target.value;render()}};
+initMap();go('carte');
+</script></body></html>
