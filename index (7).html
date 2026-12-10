@@ -1,0 +1,1169 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+    <title>ACCA Mosset – Battues</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&display=swap" rel="stylesheet">
+    <style>
+        html, body {
+            height: 100%;
+            margin: 0;
+        }
+        body {
+            font-family: 'Manrope', system-ui, sans-serif;
+            background: #eaf0ec;
+            color: #10231b;
+        }
+        .in {
+            width: 100%;
+            border: 1.5px solid #d6e0d9;
+            border-radius: 12px;
+            padding: 9px 11px;
+            background: #fff;
+            font-size: 14px;
+            transition: .15s;
+        }
+        .in:focus {
+            outline: 0;
+            border-color: #2d6a4f;
+            box-shadow: 0 0 0 3px #2d6a4f22;
+        }
+        .btn {
+            color: #fff;
+            font-weight: 800;
+            padding: 10px 14px;
+            border-radius: 12px;
+            box-shadow: 0 3px 8px #0f2e2430;
+            transition: transform .1s;
+        }
+        .btn:active {
+            transform: scale(.97);
+        }
+        .card {
+            background: #fff;
+            border: 2px solid transparent;
+            border-radius: 20px;
+            padding: 13px;
+            box-shadow: 0 1px 2px #0f2e2410, 0 8px 22px #0f2e2412;
+        }
+        label {
+            display: block;
+            font-weight: 800;
+            font-size: 12px;
+            color: #5b6f65;
+            margin: 8px 0 3px;
+        }
+        h2 {
+            letter-spacing: -.01em;
+        }
+        summary {
+            cursor: pointer;
+        }
+        .pm {
+            transform: translate(-50%, -100%);
+            width: max-content;
+            text-align: center;
+        }
+        .pm b {
+            display: block;
+            padding: 4px 10px;
+            border-radius: 99px;
+            color: #fff;
+            border: 2px solid #fff;
+            font: 800 12px Manrope, sans-serif;
+            box-shadow: 0 4px 12px #0007;
+        }
+        .pm i {
+            display: block;
+            margin-top: 3px;
+            background: #0f2e24ee;
+            color: #fde68a;
+            font: 700 10px Manrope, sans-serif;
+            padding: 2px 7px;
+            border-radius: 7px;
+        }
+        .lf {
+            background: none !important;
+            border: 0 !important;
+        }
+        #mc {
+            border-radius: 28px 28px 0 0 !important;
+            box-shadow: 0 -10px 40px #0005;
+        }
+        #nav::-webkit-scrollbar {
+            display: none;
+        }
+        @media print {
+            body * {
+                visibility: hidden;
+            }
+            #v-battue, #v-battue * {
+                visibility: visible;
+            }
+            #v-battue {
+                position: fixed;
+                inset: 0;
+                background: #fff;
+            }
+            .np {
+                display: none !important;
+            }
+        }
+    </style>
+</head>
+<body class="flex flex-col text-sm" style="height:100dvh">
+    <header class="relative px-4 pt-3 pb-4 text-white flex items-center justify-between gap-2 shrink-0" style="background:linear-gradient(135deg,#0f2e24,#2d6a4f);border-radius:0 0 26px 26px;box-shadow:0 8px 24px #0f2e2455;z-index:5">
+        <div class="flex items-center gap-3">
+            <div class="w-11 h-11 rounded-2xl flex items-center justify-center text-2xl shrink-0" style="background:linear-gradient(135deg,#f59e0b,#ea580c);box-shadow:0 4px 12px #0005">🦌</div>
+            <div>
+                <h1 id="ttl" class="font-extrabold text-lg leading-tight">ACCA MOSSET</h1>
+                <p class="text-[11px] text-emerald-200 font-bold">66500 · Battues et prélèvements</p>
+            </div>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+            <span id="fb-badge" class="text-[10px] font-extrabold px-2 py-1 rounded-full bg-white/15 text-emerald-100 whitespace-nowrap">● Direct</span>
+            <input type="date" id="dt" class="rounded-xl px-2 py-1.5 text-xs font-bold bg-white/15 border border-white/25" style="color:#fff;color-scheme:dark">
+            <select id="ses-sel" class="rounded-xl px-2 py-1.5 text-xs font-extrabold bg-amber-500/30 border border-amber-300/40" style="color:#fef08a;width:auto" onchange="setSession(this.value)">
+                <option value="1" class="text-slate-900">1re</option>
+                <option value="2" class="text-slate-900">2e</option>
+            </select>
+        </div>
+    </header>
+
+    <main class="flex-1 relative overflow-hidden min-h-0">
+        <section id="v-carte" class="absolute inset-0">
+            <div id="map" class="w-full h-full"></div>
+            <div class="absolute top-2 left-2 right-2 flex flex-wrap gap-1" style="z-index:1000">
+                <select onchange="base(this.value)" class="in" style="width:auto">
+                    <option value="hyb">Hybride</option>
+                    <option value="sat">Satellite</option>
+                    <option value="topo">Topo</option>
+                </select>
+                <select id="map-zone-sel" onchange="selectDayZone(this.value)" class="in" style="width:auto;max-width:165px;font-weight:800"></select>
+                <button id="btn-mosset" class="btn bg-red-600 shadow" onclick="toggleMosset()">🔴 Mosset</button>
+                <button class="btn bg-orange-600 shadow" onclick="setMode('post')">+ Poste</button>
+                <button class="btn bg-slate-800 shadow" onclick="setMode('zone')">+ Zone</button>
+                <button class="btn bg-blue-700 shadow" onclick="loc()">📍 GPS</button>
+            </div>
+            <div id="bn" class="hidden absolute left-2 right-2 bg-slate-900/95 text-white p-2.5 rounded-xl text-xs shadow-lg" style="top:52px;z-index:1000"></div>
+        </section>
+
+        <section id="v-zones" class="absolute inset-0 overflow-y-auto p-3 space-y-2 hidden"></section>
+        <section id="v-postes" class="absolute inset-0 overflow-y-auto p-3 space-y-2 hidden"></section>
+        <section id="v-battue" class="absolute inset-0 overflow-y-auto p-3 space-y-2 hidden"></section>
+        <section id="v-equipe" class="absolute inset-0 overflow-y-auto p-3 space-y-2 hidden"></section>
+        <section id="v-gibier" class="absolute inset-0 overflow-y-auto p-3 space-y-2 hidden"></section>
+        <section id="v-histo" class="absolute inset-0 overflow-y-auto p-3 space-y-2 hidden"></section>
+        <section id="v-regl" class="absolute inset-0 overflow-y-auto p-3 space-y-2 hidden"></section>
+    </main>
+
+    <nav id="nav" class="flex gap-1 np mx-2 mb-2 mt-1 p-1.5 rounded-3xl bg-white overflow-x-auto shrink-0" style="box-shadow:0 6px 24px #0f2e2430;scrollbar-width:none"></nav>
+
+    <div id="modal" class="fixed inset-0 hidden bg-black/60 flex items-end justify-center" style="z-index:2000">
+        <div id="mc" class="bg-white w-full max-w-md overflow-y-auto rounded-t-2xl p-4 space-y-1" style="max-height:90dvh"></div>
+    </div>
+
+    <div id="lb" onclick="this.classList.add('hidden')" class="fixed inset-0 hidden bg-black/90 flex items-center justify-center p-3" style="z-index:3000">
+        <img id="lbi" class="max-w-full max-h-full">
+    </div>
+
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyBEI7Iy5cLlb3A7j4TalMH9QkDMf89JbPM",
+            authDomain: "acca-mosset.firebaseapp.com",
+            databaseURL: "https://acca-mosset-default-rtdb.europe-west1.firebasedatabase.app",
+            projectId: "acca-mosset",
+            storageBucket: "acca-mosset.firebasestorage.app",
+            messagingSenderId: "770999440642",
+            appId: "1:770999440642:web:180a579994d341b14d1e1b",
+            measurementId: "G-231WR0K18S"
+        };
+
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+        const fbRef = db.ref('acca_mosset_v3_live');
+        let fbApplying = false;
+
+        const setFbBadge = (txt, err) => {
+            const b = $('fb-badge');
+            if (!b) return;
+            b.textContent = txt;
+            b.className = 'text-[10px] font-extrabold px-2 py-1 rounded-full whitespace-nowrap ' + (err ? 'bg-red-500/80 text-white' : 'bg-white/15 text-emerald-100');
+        };
+
+        const K = 'acca_mosset_v3';
+        const $ = i => document.getElementById(i);
+        const E = t => String(t ?? '').replace(/[&<>"']/g, c => ({
+            '&': '&amp;',
+            '<': '&lt;',
+            '>': '&gt;',
+            '"': '&quot;',
+            "'": '&#39;'
+        }[c]));
+
+        const now = new Date();
+        const yr = now.getFullYear();
+
+        const BR = [
+            ['CEM', 'Cerf (mâle adulte)'],
+            ['CEF', 'Biche (femelle adulte)'],
+            ['CEJ', 'Jeune cerf (daguet / faon)'],
+            ['CEI', 'Cerf élaphe indéterminé (mâle ou femelle)'],
+            ['CHI', 'Chevreuil']
+        ];
+
+        const ANI = [
+            ['Cerf', 'CEM'],
+            ['Biche', 'CEF'],
+            ['Daguet', 'CEJ'],
+            ['Faon', 'CEJ'],
+            ['Cerf élaphe indéterminé', 'CEI'],
+            ['Brocard', 'CHI'],
+            ['Chevrette', 'CHI'],
+            ['Chevrillard', 'CHI'],
+            ['Sanglier', '']
+        ];
+
+        const COL = [
+            ['#DC2626', 'Rouge'],
+            ['#2563EB', 'Bleu'],
+            ['#16A34A', 'Vert'],
+            ['#EA580C', 'Orange'],
+            ['#9333EA', 'Violet'],
+            ['#EAB308', 'Jaune']
+        ];
+
+        const MOS = [
+            [42.6948, 2.3155],
+            [42.7075, 2.3010],
+            [42.7115, 2.2740],
+            [42.6960, 2.2510],
+            [42.6730, 2.2440],
+            [42.6515, 2.2535],
+            [42.6415, 2.2810],
+            [42.6425, 2.3160],
+            [42.6475, 2.3480],
+            [42.6530, 2.3755],
+            [42.6675, 2.3845],
+            [42.6845, 2.3760],
+            [42.6935, 2.3495]
+        ];
+
+        const P = (i, n, la, ln, zoneId = '') => ({
+            id: 'm' + i,
+            numero: 'Poste N°' + i,
+            nom: n,
+            zoneId,
+            lat: la,
+            lng: ln,
+            notes: '',
+            photo: ''
+        });
+
+        const DEF = () => ({
+            name: 'ACCA MOSSET',
+            season: (now.getMonth() >= 7 ? yr : yr - 1) + '-09-01',
+            showMosset: true,
+            showAllZones: false,
+            filterBySelectedZone: true,
+            mossetPts: MOS.map(pt => [...pt]),
+            postes: [
+                P(1, 'Col de Jau', 42.6882, 2.3174),
+                P(2, 'Forêt de Cobazet', 42.6775, 2.3320),
+                P(3, 'Roc de la Creu', 42.6732, 2.3620),
+                P(4, 'Serrat de la Menta', 42.6815, 2.3440),
+                P(5, 'Pic de la Pelade', 42.6585, 2.2890),
+                P(6, 'Ravin de la Castellane', 42.6635, 2.3590)
+            ],
+            zones: [],
+            hunters: [],
+            battues: {},
+            tags: BR.map(([c, l]) => ({ c, l, q: 0, o: 0 })),
+            kills: []
+        });
+
+        let s;
+        function normalizeState(raw) {
+            const def = DEF();
+            const base = (raw && typeof raw === 'object') ? { ...def, ...raw } : def;
+            if (!Array.isArray(base.postes)) {
+                base.postes = def.postes;
+            } else {
+                base.postes = base.postes.filter(Boolean);
+            }
+            if (!Array.isArray(base.zones)) base.zones = [];
+            else {
+                base.zones = base.zones.filter(Boolean);
+                base.zones.forEach(z => {
+                    if (Array.isArray(z.pts) && !Array.isArray(z.pts[0])) z.pts = Object.values(z.pts);
+                });
+            }
+            if (!Array.isArray(base.hunters)) base.hunters = [];
+            else base.hunters = base.hunters.filter(Boolean);
+            if (!Array.isArray(base.tags)) base.tags = DEF().tags;
+            if (!Array.isArray(base.kills)) base.kills = [];
+            else base.kills = base.kills.filter(Boolean);
+            if (!base.battues || typeof base.battues !== 'object') base.battues = {};
+            Object.values(base.battues).forEach(b => {
+                if (!b || typeof b !== 'object') return;
+                if (!b.as || typeof b.as !== 'object') b.as = {};
+                if (b.sessions && typeof b.sessions === 'object') {
+                    Object.values(b.sessions).forEach(sess => {
+                        if (sess && (!sess.as || typeof sess.as !== 'object')) sess.as = {};
+                    });
+                }
+            });
+            if (base.showMosset === undefined) base.showMosset = true;
+            if (base.showAllZones === undefined) base.showAllZones = false;
+            if (base.filterBySelectedZone === undefined) base.filterBySelectedZone = true;
+            if (!Array.isArray(base.mossetPts) || base.mossetPts.length < 3) base.mossetPts = MOS.map(pt => [...pt]);
+            else if (!Array.isArray(base.mossetPts[0])) base.mossetPts = Object.values(base.mossetPts);
+            BR.forEach(([c, l]) => {
+                if (!base.tags.some(x => x.c == c)) base.tags.push({ c, l, q: 0, o: 0 });
+            });
+            base.tags.forEach(x => { if (x.o == null) x.o = 0; });
+            base.tags.forEach(x => { if (x.c == 'CEI') x.l = BR.find(y => y[0] == 'CEI')[1]; });
+            base.tags.sort((a, b) => BR.findIndex(x => x[0] == a.c) - BR.findIndex(x => x[0] == b.c));
+            base.kills.forEach(k => { if (!k.src) k.src = 'A'; });
+            return base;
+        }
+
+        try {
+            s = JSON.parse(localStorage.getItem(K));
+        } catch (e) {}
+        s = normalizeState(s);
+
+        let D = new Date(Date.now() - now.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+        let SESS = '1';
+        let map, cur, BL, ML, ZL, DL, mosPoly, tab = 'carte', mode = null, draft = [], PH = '';
+        let gs = 'A';
+
+        const save = (pushCloud = true) => {
+            try {
+                localStorage.setItem(K, JSON.stringify(s));
+            } catch (e) {
+                alert('Mémoire pleine : faites une sauvegarde (Réglages) puis supprimez des photos.');
+            }
+            if (pushCloud && !fbApplying) {
+                setFbBadge('↻ Envoi...', false);
+                fbRef.set(s)
+                    .then(() => setFbBadge('● En direct', false))
+                    .catch(() => setFbBadge('⚠ Règles / Hors-ligne', true));
+            }
+        };
+
+        fbRef.on('value', snap => {
+            const remote = snap.val();
+            if (remote && typeof remote === 'object') {
+                fbApplying = true;
+                s = normalizeState(remote);
+                try { localStorage.setItem(K, JSON.stringify(s)); } catch (e) {}
+                setFbBadge('● En direct', false);
+                syncMossetLayer();
+                zones();
+                render();
+                fbApplying = false;
+            } else {
+                setFbBadge('● En direct', false);
+            }
+        }, () => {
+            setFbBadge('⚠ Règles / Hors-ligne', true);
+        });
+
+        function ensureDayRecord(d = D) {
+            if (!s.battues[d]) {
+                s.battues[d] = {
+                    activeSession: '1',
+                    sessions: {
+                        '1': { zoneId: '', secteur: '', consignes: 'Tir fichant 30° - gilet fluo - arme déchargée hors poste', as: {} },
+                        '2': { zoneId: '', secteur: '', consignes: 'Tir fichant 30° - gilet fluo - arme déchargée hors poste', as: {} }
+                    }
+                };
+            }
+            const rec = s.battues[d];
+            if (!rec.sessions || typeof rec.sessions !== 'object') {
+                rec.sessions = {
+                    '1': {
+                        zoneId: rec.zoneId || '',
+                        secteur: rec.secteur || '',
+                        consignes: rec.consignes || 'Tir fichant 30° - gilet fluo - arme déchargée hors poste',
+                        as: rec.as && typeof rec.as === 'object' ? rec.as : {}
+                    },
+                    '2': {
+                        zoneId: '',
+                        secteur: '',
+                        consignes: 'Tir fichant 30° - gilet fluo - arme déchargée hors poste',
+                        as: {}
+                    }
+                };
+            }
+            if (!rec.sessions['1']) rec.sessions['1'] = { zoneId: '', secteur: '', consignes: 'Tir fichant 30° - gilet fluo - arme déchargée hors poste', as: {} };
+            if (!rec.sessions['2']) rec.sessions['2'] = { zoneId: '', secteur: '', consignes: 'Tir fichant 30° - gilet fluo - arme déchargée hors poste', as: {} };
+            if (!rec.activeSession) rec.activeSession = '1';
+            return rec;
+        }
+
+        const day = (d = D, sess = SESS) => ensureDayRecord(d).sessions[sess];
+
+        function setSession(v) {
+            SESS = v == '2' ? '2' : '1';
+            const rec = ensureDayRecord(D);
+            rec.activeSession = SESS;
+            if ($('ses-sel')) $('ses-sel').value = SESS;
+            save();
+            zones();
+            render();
+        }
+
+        function selectDayZone(zid) {
+            day().zoneId = zid || '';
+            if (zid && !day().secteur) {
+                const z = s.zones.find(x => x.id == zid);
+                if (z) day().secteur = z.nom;
+            }
+            save();
+            zones();
+            render();
+            if (zid && map && tab == 'carte') {
+                const z = s.zones.find(x => x.id == zid);
+                if (z && Array.isArray(z.pts) && z.pts.length >= 3) {
+                    setTimeout(() => {
+                        if (map) {
+                            map.invalidateSize();
+                            map.fitBounds(L.latLngBounds(z.pts), { padding: [24, 24] });
+                        }
+                    }, 80);
+                }
+            }
+        }
+
+        function visiblePostes() {
+            const zid = day().zoneId;
+            if (!s.filterBySelectedZone || !zid) return s.postes;
+            return s.postes.filter(p => p.zoneId == zid);
+        }
+
+        const H = id => s.hunters.find(h => h.id == id);
+        const hn = h => h ? h.prenom + ' ' + h.nom : '';
+        const fd = d => d.split('-').reverse().join('/');
+        const zname = id => {
+            const z = s.zones.find(x => x.id == id);
+            return z ? `<span style="color:${z.col}">● ${E(z.nom)}</span>` : '';
+        };
+
+        /* Helpers prélèvements liés à un poste / chasseur pour la journée */
+        const postKillsToday = (pid, hid) => {
+            const p = s.postes.find(x => x.id == pid);
+            const h = H(hid);
+            const hFull = hn(h);
+            return s.kills.filter(k => {
+                if (k.date != D) return false;
+                if (k.posteId && k.posteId == pid) return true;
+                if (k.hunterId && hid && k.hunterId == hid) return true;
+                if (!k.posteId && !k.hunterId) {
+                    const pLabel = p ? (p.numero + ' ' + p.nom).trim() : '';
+                    if (pLabel && (k.poste || '').trim() == pLabel) return true;
+                    if (hFull && (k.tireur || '').trim() == hFull) return true;
+                }
+                return false;
+            });
+        };
+
+        const hunterKillsToday = hid => {
+            const h = H(hid);
+            const hFull = hn(h);
+            const assignedPid = Object.keys(day().as || {}).find(pid => day().as[pid] == hid) || '';
+            return s.kills.filter(k => {
+                if (k.date != D) return false;
+                if (k.hunterId && k.hunterId == hid) return true;
+                if (assignedPid && k.posteId && k.posteId == assignedPid) return true;
+                if (!k.hunterId && hFull && (k.tireur || '').trim() == hFull) return true;
+                return false;
+            });
+        };
+
+        const M = h => {
+            $('mc').innerHTML = h;
+            $('modal').classList.remove('hidden');
+        };
+        const closeM = () => $('modal').classList.add('hidden');
+        const big = src => {
+            $('lbi').src = src;
+            $('lb').classList.remove('hidden');
+        };
+
+        const hsel = pid => {
+            const a = day().as;
+            const c = a[pid];
+            return `<select class="in np" onchange="assign('${pid}',this.value)"><option value="">— Libre —</option>${s.hunters.filter(h => h.id == c || (h.present && !Object.values(a).includes(h.id))).map(h => `<option value="${h.id}" ${h.id == c ? 'selected' : ''}>${E(hn(h))} (${E(h.role)})</option>`).join('')}</select>`;
+        };
+
+        const TABS = [
+            ['carte', '<path d="M9 3 3 5.5v15L9 18l6 3 6-2.5v-15L15 6zM9 3v15M15 6v15"/>', 'Carte'],
+            ['zones', '<polygon points="12 2 22 8.5 22 15.5 12 22 2 15.5 2 8.5 12 2"/>', 'Zones'],
+            ['postes', '<path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/>', 'Postes'],
+            ['battue', '<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2M9 12h6M9 16h6"/>', 'Battue'],
+            ['equipe', '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>', 'Équipe'],
+            ['gibier', '<path d="M12 2H2v10l9.3 9.3a1 1 0 0 0 1.4 0l8.6-8.6a1 1 0 0 0 0-1.4z"/><circle cx="7" cy="7" r="1.5"/>', 'Gibier'],
+            ['histo', '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l4 2"/>', 'Historique'],
+            ['regl', '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>', 'Réglages']
+        ];
+
+        function go(t) {
+            tab = t;
+            TABS.forEach(([k]) => $('v-' + k).classList.toggle('hidden', k != t));
+            $('nav').innerHTML = TABS.map(([k, i, l]) => {
+                const on = k == t;
+                return `<button onclick="go('${k}')" class="flex items-center justify-center gap-1 rounded-2xl py-2.5 font-extrabold text-[11px] shrink-0 ${on ? 'px-3 text-white' : 'px-2 text-slate-400'}" style="min-width:${on ? '86px' : '38px'};transition:all .2s;${on ? 'background:linear-gradient(135deg,#1b4332,#2d6a4f);box-shadow:0 4px 12px #1b433260' : ''}"><svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${i}</svg>${on ? `<span>${l}</span>` : ''}</button>`;
+            }).join('');
+            render();
+            if (t == 'carte' && map) {
+                setTimeout(() => map.invalidateSize(), 100);
+            }
+        }
+
+        function syncMapZoneSelect() {
+            const sel = $('map-zone-sel');
+            if (!sel) return;
+            const curZ = day().zoneId || '';
+            sel.innerHTML = `<option value="">Toutes zones</option>` + s.zones.map(z => `<option value="${E(z.id)}" ${z.id == curZ ? 'selected' : ''}>${E(z.nom)}</option>`).join('');
+        }
+
+        function render() {
+            if ($('ses-sel')) $('ses-sel').value = SESS;
+            syncMapZoneSelect();
+            if (R[tab]) R[tab]();
+            $('ttl').textContent = s.name;
+            markers();
+        }
+
+        /* ---------- CARTE & ZONES ---------- */
+        function initMap() {
+            if (typeof L === 'undefined') return;
+            map = L.map('map', { zoomControl: false }).setView([42.668, 2.348], 13);
+            L.control.zoom({ position: 'bottomright' }).addTo(map);
+            const g = l => L.tileLayer('https://mt1.google.com/vt/lyrs=' + l + '&x={x}&y={y}&z={z}', { maxZoom: 20, attribution: '© Google' });
+            BL = {
+                hyb: g('y'),
+                sat: g('s'),
+                topo: L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', { maxZoom: 17, attribution: '© OpenTopoMap' })
+            };
+            cur = BL.hyb.addTo(map);
+            mosPoly = L.polygon(s.mossetPts, {
+                color: '#DC2626',
+                weight: 4,
+                opacity: 0.95,
+                fillColor: '#DC2626',
+                fillOpacity: 0.06,
+                interactive: false
+            });
+            syncMossetLayer();
+            ZL = L.layerGroup().addTo(map);
+            DL = L.layerGroup().addTo(map);
+            ML = L.layerGroup().addTo(map);
+            zones();
+            map.on('click', e => {
+                const la = +e.latlng.lat.toFixed(6);
+                const ln = +e.latlng.lng.toFixed(6);
+                if (mode == 'post') {
+                    setMode(null);
+                    pform(null, la, ln);
+                } else if (mode == 'zone') {
+                    draft.push([la, ln]);
+                    drawDraft();
+                } else if (mode == 'editMosset') {
+                    draft.push([la, ln]);
+                    drawMossetDraft();
+                }
+            });
+            setTimeout(() => map.invalidateSize(), 200);
+        }
+
+        function syncMossetLayer() {
+            if (!map || !mosPoly) return;
+            mosPoly.setLatLngs(s.mossetPts);
+            if (s.showMosset && mode != 'editMosset') {
+                mosPoly.addTo(map);
+            } else {
+                map.removeLayer(mosPoly);
+            }
+            const btn = $('btn-mosset');
+            if (btn) {
+                btn.className = s.showMosset ? 'btn bg-red-600 shadow' : 'btn bg-slate-500 shadow';
+            }
+        }
+
+        function toggleMosset() {
+            s.showMosset = !s.showMosset;
+            syncMossetLayer();
+            save();
+            if (s.showMosset && mosPoly && map) {
+                map.invalidateSize();
+                map.fitBounds(mosPoly.getBounds(), { padding: [20, 20] });
+            }
+        }
+
+        function startEditMosset() {
+            go('carte');
+            mode = 'editMosset';
+            draft = s.mossetPts.map(pt => [...pt]);
+            if (mosPoly && map) map.removeLayer(mosPoly);
+            const b = $('bn');
+            b.classList.remove('hidden');
+            b.innerHTML = `<div class="font-bold text-red-300 mb-1">Zone rouge Mosset : glissez les points rouges, touchez la carte pour ajouter, ou touchez un point pour le retirer</div>
+            <div class="flex flex-wrap gap-1">
+                <button onclick="draft.pop();drawMossetDraft()" class="bg-white/15 px-2 py-1 rounded">↩︎</button>
+                <button onclick="draft=MOS.map(p=>[...p]);drawMossetDraft()" class="bg-amber-600 px-2 py-1 rounded">Défaut</button>
+                <button onclick="saveMossetDraft()" class="bg-red-600 text-white font-bold px-2.5 py-1 rounded">Enregistrer</button>
+                <button onclick="setMode(null)" class="bg-white/15 px-2 py-1 rounded">Annuler</button>
+            </div>`;
+            setTimeout(() => {
+                if (!map) return;
+                map.invalidateSize();
+                drawMossetDraft();
+                if (draft.length >= 3) map.fitBounds(L.latLngBounds(draft), { padding: [24, 24] });
+            }, 120);
+        }
+
+        function drawMossetDraft() {
+            if (!DL) return;
+            DL.clearLayers();
+            if (draft.length >= 3) L.polygon(draft, { color: '#DC2626', weight: 3, dashArray: '6', fillOpacity: 0.1, interactive: false }).addTo(DL);
+            draft.forEach((pt, i) => {
+                const m = L.marker(pt, {
+                    draggable: true,
+                    icon: L.divIcon({
+                        className: 'lf',
+                        iconSize: [18, 18],
+                        iconAnchor: [9, 9],
+                        html: `<div style="width:18px;height:18px;border-radius:999px;background:#DC2626;border:3px solid #fff;box-shadow:0 2px 6px #0008"></div>`
+                    })
+                }).addTo(DL);
+                m.on('drag', ev => { draft[i] = [+ev.latlng.lat.toFixed(6), +ev.latlng.lng.toFixed(6)]; });
+                m.on('dragend', () => drawMossetDraft());
+                m.on('click', ev => {
+                    L.DomEvent.stop(ev);
+                    if (draft.length > 3) { draft.splice(i, 1); drawMossetDraft(); }
+                });
+            });
+        }
+
+        function saveMossetDraft() {
+            if (draft.length < 3) return alert('Il faut au moins 3 sommets.');
+            s.mossetPts = draft.map(pt => [...pt]);
+            s.showMosset = true;
+            setMode(null);
+            save();
+        }
+
+        function base(k) {
+            if (!map) return;
+            map.removeLayer(cur);
+            cur = BL[k].addTo(map);
+        }
+
+        function loc() {
+            if (!map) return;
+            map.locate({ setView: true, maxZoom: 16 });
+            map.once('locationfound', e => L.circleMarker(e.latlng, { radius: 8, color: '#fff', fillColor: '#2563EB', fillOpacity: 1 }).addTo(map));
+            map.once('locationerror', () => alert('GPS indisponible : vérifiez l’autorisation de localisation.'));
+        }
+
+        function markers() {
+            if (!ML) return;
+            ML.clearLayers();
+            visiblePostes().forEach(p => {
+                const hid = day().as[p.id];
+                const h = H(hid);
+                const pk = postKillsToday(p.id, hid);
+                const kTag = pk.length ? ` · 🦌 ${pk.map(x => E(x.sp)).join(', ')}` : '';
+                L.marker([p.lat, p.lng], {
+                    icon: L.divIcon({
+                        className: 'lf',
+                        iconSize: [0, 0],
+                        html: `<div class="pm"><b style="background:${pk.length ? '#B91C1C' : (h ? '#EA580C' : '#2D6A4F')}">${E(p.numero)}${p.photo ? ' 📷' : ''}${pk.length ? ' 🎯' : ''}</b>${(h || pk.length) ? `<i>${h ? E(hn(h)) : ''}${kTag}</i>` : ''}</div>`
+                    })
+                }).on('click', () => pform(p.id)).addTo(ML);
+            });
+        }
+
+        function zones() {
+            if (!ZL) return;
+            ZL.clearLayers();
+            const activeZoneId = day().zoneId;
+            const list = s.showAllZones
+                ? s.zones
+                : (activeZoneId ? s.zones.filter(z => z.id == activeZoneId) : []);
+            list.forEach(z => L.polygon(z.pts, { color: z.col, weight: 3, fillOpacity: .2 })
+                .bindTooltip(E(z.nom), { sticky: true })
+                .on('click', e => {
+                    if (mode) return;
+                    L.DomEvent.stop(e);
+                    if (confirm('Supprimer la zone « ' + z.nom + ' » ?')) {
+                        s.zones = s.zones.filter(x => x != z);
+                        s.postes.forEach(p => { if (p.zoneId == z.id) p.zoneId = ''; });
+                        Object.values(s.battues).forEach(rec => {
+                            if (rec && rec.sessions) {
+                                Object.values(rec.sessions).forEach(sess => { if (sess && sess.zoneId == z.id) sess.zoneId = ''; });
+                            }
+                        });
+                        save();
+                        zones();
+                        if (tab == 'zones') render();
+                    }
+                }).addTo(ZL));
+        }
+
+        function setMode(m) {
+            if (m && tab != 'carte') go('carte');
+            mode = m;
+            draft = [];
+            if (DL) DL.clearLayers();
+            syncMossetLayer();
+            const b = $('bn');
+            b.classList.toggle('hidden', !m);
+            b.innerHTML = m == 'post'
+                ? `Touchez la carte pour placer le poste <button onclick="setMode(null)" class="ml-2 bg-white/15 px-2 py-1 rounded">Annuler</button>`
+                : m == 'zone'
+                    ? `<div class="font-bold mb-1">Touchez les sommets de la zone (3 minimum)</div><input id="zn" placeholder="Nom de la zone" class="text-black rounded px-2 py-1 w-full mb-1"><div class="flex gap-1"><select id="zc" class="text-black rounded px-1">${COL.map(([c, n]) => `<option value="${c}">${n}</option>`).join('')}</select><button onclick="draft.pop();drawDraft()" class="bg-white/15 px-2 py-1 rounded">↩︎</button><button onclick="endZone()" class="bg-orange-600 text-white font-bold px-2 py-1 rounded">Terminer</button><button onclick="setMode(null)" class="bg-white/15 px-2 py-1 rounded">✕</button></div>`
+                    : '';
+        }
+
+        function drawDraft() {
+            if (!DL) return;
+            DL.clearLayers();
+            draft.forEach(p => L.circleMarker(p, { radius: 6, color: '#fff', fillColor: '#EA580C', fillOpacity: 1 }).addTo(DL));
+            if (draft.length > 1) L.polyline(draft, { color: '#EA580C', dashArray: '6' }).addTo(DL);
+        }
+
+        function endZone() {
+            if (draft.length < 3) return alert('Posez au moins 3 sommets.');
+            const newId = 'z' + Date.now();
+            const nom = $('zn').value || 'Zone ' + (s.zones.length + 1);
+            s.zones.push({ id: newId, nom, col: $('zc').value, pts: draft.slice() });
+            day().zoneId = newId;
+            if (!day().secteur) day().secteur = nom;
+            save();
+            setMode(null);
+            zones();
+            render();
+        }
+
+        /* ---------- POSTES ---------- */
+        function photo(inp, img) {
+            const f = inp.files[0];
+            if (!f) return;
+            const r = new FileReader();
+            r.onload = e => {
+                const i = new Image();
+                i.onload = () => {
+                    const c = document.createElement('canvas');
+                    const k = Math.min(1, 700 / Math.max(i.width, i.height));
+                    c.width = i.width * k;
+                    c.height = i.height * k;
+                    c.getContext('2d').drawImage(i, 0, 0, c.width, c.height);
+                    PH = c.toDataURL('image/jpeg', .65);
+                    const m = $(img);
+                    m.src = PH;
+                    m.classList.remove('hidden');
+                };
+                i.src = e.target.result;
+            };
+            r.readAsDataURL(f);
+        }
+
+        function pform(id, la, ln) {
+            const p = id ? s.postes.find(x => x.id == id) : { numero: 'Poste N°' + (s.postes.length + 1), nom: '', zoneId: day().zoneId || '', lat: la, lng: ln, notes: '', photo: '' };
+            PH = p.photo;
+            const curHid = id ? (day().as[id] || '') : '';
+            const pk = id ? postKillsToday(id, curHid) : [];
+            const killBox = id ? `<div class="mt-2 p-2.5 rounded-xl bg-amber-50 border border-amber-200 space-y-1.5">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-extrabold text-amber-900">🦌 Prélèvement(s) du ${fd(D)}</span>
+                    <button type="button" class="px-2.5 py-1 rounded-lg bg-orange-600 text-white text-xs font-extrabold" onclick="kform('${id}', $('pf-h').value)">+ Prélèvement</button>
+                </div>
+                ${pk.length ? pk.map(k => `<div class="flex items-center justify-between text-xs bg-white rounded-lg px-2 py-1 border"><span><b>${E(k.sp)}</b> ${k.code ? '(' + E(k.code) + ')' : ''}${k.br ? ' n°' + E(k.br) : ''}${k.tireur ? ' · ' + E(k.tireur) : ''}${k.w ? ' · ' + E(k.w) + ' kg' : ''}</span><button type="button" onclick="delK('${k.id}');pform('${id}')">🗑️</button></div>`).join('') : '<div class="text-[11px] text-slate-500">Aucun prélèvement enregistré sur ce poste aujourd’hui.</div>'}
+            </div>` : '';
+            M(`<h3 class="font-extrabold text-base">${id ? E(p.numero) : 'Nouveau poste'}</h3>
+            <label>Chasseur du ${fd(D)} (${SESS == '2' ? '2e battue' : '1re battue'})</label><select id="pf-h" class="in"><option value="">— Libre —</option>${s.hunters.map(h => `<option value="${h.id}" ${curHid == h.id ? 'selected' : ''}>${E(hn(h))}${h.present ? '' : ' (absent)'}</option>`).join('')}</select>
+            ${killBox}
+            <div class="grid grid-cols-2 gap-2"><div><label>Numéro</label><input id="pf-n" class="in" value="${E(p.numero)}"></div><div><label>Nom / lieu-dit</label><input id="pf-m" class="in" value="${E(p.nom)}"></div></div>
+            <label>Zone</label><select id="pf-z" class="in"><option value="">—</option>${s.zones.map(z => `<option value="${z.id}" ${p.zoneId == z.id ? 'selected' : ''}>${E(z.nom)}</option>`).join('')}</select>
+            <div class="grid grid-cols-2 gap-2"><div><label>Latitude</label><input id="pf-la" type="number" step="any" class="in" value="${p.lat}"></div><div><label>Longitude</label><input id="pf-ln" type="number" step="any" class="in" value="${p.lng}"></div></div>
+            <button class="btn bg-blue-700 mt-1" onclick="gps()">📍 Ma position GPS</button>
+            <label>Consignes de sécurité</label><textarea id="pf-t" rows="2" class="in">${E(p.notes)}</textarea>
+            <label>Photo du poste</label><input type="file" accept="image/*" onchange="photo(this,'pf-i')"><img id="pf-i" src="${p.photo}" onclick="big(this.src)" class="${p.photo ? '' : 'hidden'} w-full h-40 object-cover rounded mt-1">
+            <div class="flex gap-2 pt-2">${id ? `<button class="btn bg-red-600" onclick="delPost('${id}')">Supprimer</button>` : ''}<button class="btn bg-slate-300 !text-slate-800 ml-auto" onclick="closeM()">Annuler</button><button class="btn bg-green-900" onclick="savePost('${id || ''}')">Enregistrer</button></div>`);
+        }
+
+        function gps() {
+            navigator.geolocation.getCurrentPosition(
+                p => {
+                    $('pf-la').value = +p.coords.latitude.toFixed(6);
+                    $('pf-ln').value = +p.coords.longitude.toFixed(6);
+                },
+                () => alert('GPS indisponible.'),
+                { enableHighAccuracy: true }
+            );
+        }
+
+        function savePost(id) {
+            const p = {
+                numero: $('pf-n').value,
+                nom: $('pf-m').value,
+                zoneId: $('pf-z').value,
+                lat: +$('pf-la').value,
+                lng: +$('pf-ln').value,
+                notes: $('pf-t').value,
+                photo: PH
+            };
+            if (!p.lat || !p.lng) return alert('Coordonnées manquantes.');
+            if (id) Object.assign(s.postes.find(x => x.id == id), p);
+            else {
+                p.id = id = 'm' + Date.now();
+                s.postes.push(p);
+            }
+            assign(id, $('pf-h').value, 1);
+            closeM();
+            save();
+            render();
+        }
+
+        function delPost(id) {
+            if (!confirm('Supprimer ce poste et sa photo ?')) return;
+            s.postes = s.postes.filter(p => p && p.id != id);
+            Object.values(s.battues).forEach(rec => {
+                if (!rec) return;
+                if (rec.as) delete rec.as[id];
+                if (rec.sessions) Object.values(rec.sessions).forEach(sess => { if (sess && sess.as) delete sess.as[id]; });
+            });
+            closeM();
+            save();
+            render();
+        }
+
+        function assign(pid, hid, q) {
+            const a = day().as;
+            for (const k in a) if (a[k] == hid) delete a[k];
+            if (hid) a[pid] = hid;
+            else delete a[pid];
+            save();
+            if (!q) render();
+        }
+
+        function focusP(id) {
+            const p = s.postes.find(x => x.id == id);
+            go('carte');
+            setTimeout(() => {
+                if (!map) return;
+                map.invalidateSize();
+                map.flyTo([p.lat, p.lng], 16);
+            }, 100);
+        }
+
+        const renderPostKillBox = (pid, hid) => {
+            if (!hid) return '';
+            const pk = postKillsToday(pid, hid);
+            return `<div class="mt-2 pt-2 border-t border-slate-100 flex items-center justify-between gap-2 text-xs">
+                <div class="flex-1 min-w-0">
+                    ${pk.length
+                        ? `<span class="inline-flex flex-wrap items-center gap-1 font-extrabold text-amber-900 bg-amber-100 px-2 py-0.5 rounded-lg">🦌 Prélèvement : ${pk.map(k => E(k.sp) + (k.code ? ' (' + E(k.code) + ')' : '') + (k.br ? ' n°' + E(k.br) : '')).join(' · ')}</span>`
+                        : `<span class="text-slate-400 font-bold">Aucun prélèvement aujourd’hui</span>`}
+                </div>
+                <button class="px-2.5 py-1 rounded-lg bg-orange-600 text-white font-extrabold text-[11px] shrink-0 np" onclick="kform('${pid}','${hid}')">+ Prélèvement</button>
+            </div>`;
+        };
+
+        const R = {
+            zones() {
+                const curZ = day().zoneId || '';
+                const zOpts = `<option value="">— Toutes les zones (aucune sélectionnée) —</option>` + s.zones.map(z => `<option value="${E(z.id)}" ${z.id == curZ ? 'selected' : ''}>${E(z.nom)}</option>`).join('');
+                $('v-zones').innerHTML = `<div class="card border-emerald-200 space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <b>🎯 Zone du jour (${SESS == '2' ? '2e battue' : '1re battue'})</b>
+                        <div class="flex gap-1">
+                            <button onclick="setSession('1')" class="px-2.5 py-1 rounded-lg text-xs font-extrabold ${SESS == '1' ? 'bg-green-900 text-white' : 'bg-slate-200 text-slate-700'}">1re</button>
+                            <button onclick="setSession('2')" class="px-2.5 py-1 rounded-lg text-xs font-extrabold ${SESS == '2' ? 'bg-green-900 text-white' : 'bg-slate-200 text-slate-700'}">2e</button>
+                        </div>
+                    </div>
+                    <select class="in font-bold" onchange="selectDayZone(this.value)">${zOpts}</select>
+                    <label class="flex items-center gap-2 cursor-pointer mt-2"><input type="checkbox" ${s.filterBySelectedZone ? 'checked' : ''} onchange="s.filterBySelectedZone=this.checked;save();render()"><span>Masquer les postes hors de la zone sélectionnée</span></label>
+                    <label class="flex items-center gap-2 cursor-pointer mt-1"><input type="checkbox" ${s.showAllZones ? 'checked' : ''} onchange="s.showAllZones=this.checked;save();zones();render()"><span>Afficher toutes les zones sur la carte (sinon uniquement la zone sélectionnée)</span></label>
+                </div>
+                <div class="card border-red-200 space-y-2"><div class="flex items-center justify-between"><b>🔴 Zone rouge Mosset</b><button class="btn bg-red-600 text-xs" onclick="startEditMosset()">Modifier le tracé</button></div><div class="flex gap-2"><button class="btn bg-slate-800 flex-1 text-xs" onclick="go('carte');setTimeout(()=>{if(map&&mosPoly){map.invalidateSize();map.fitBounds(mosPoly.getBounds(),{padding:[20,20]})}},100)">Voir sur la carte</button><button class="btn bg-slate-500 flex-1 text-xs" onclick="s.showMosset=!s.showMosset;syncMossetLayer();save();render()">${s.showMosset ? 'Masquer' : 'Afficher'}</button></div></div>`
+                    + `<div class="flex gap-2"><button class="btn bg-slate-800 flex-1" onclick="setMode('zone')">+ Nouvelle zone</button></div>`
+                    + (s.zones.length ? s.zones.map(z => `<div class="card space-y-2"><div class="flex items-center gap-2"><input class="in font-bold flex-1" value="${E(z.nom)}" oninput="s.zones.find(x=>x.id=='${z.id}').nom=this.value;save();zones();syncMapZoneSelect()"><select class="in" style="width:auto" onchange="s.zones.find(x=>x.id=='${z.id}').col=this.value;save();zones();render()">${COL.map(([c, n]) => `<option value="${c}" ${z.col == c ? 'selected' : ''}>${n}</option>`).join('')}</select><button class="btn ${day().zoneId == '${z.id}' ? 'bg-orange-600' : 'bg-green-900'} text-xs" onclick="selectDayZone('${z.id}')">${day().zoneId == '${z.id}' ? 'Sélectionnée' : 'Choisir'}</button><button class="btn bg-slate-800 text-xs" onclick="go('carte');setTimeout(()=>{if(map){map.invalidateSize();map.fitBounds(L.latLngBounds(s.zones.find(x=>x.id=='${z.id}').pts),{padding:[20,20]})}},100)">Carte</button><button onclick="s.zones=s.zones.filter(x=>x.id!='${z.id}');save();zones();render()">🗑️</button></div></div>`).join('') : '<p class="text-center text-slate-500 p-4">Aucune zone de chasse pour le moment.</p>');
+            },
+            postes() {
+                const list = visiblePostes();
+                const zObj = s.zones.find(z => z.id == day().zoneId);
+                $('v-postes').innerHTML = `<div class="flex gap-2"><button class="btn bg-orange-600 flex-1" onclick="setMode('post')">📍 Placer sur la carte</button><button class="btn bg-green-900 flex-1" onclick="pform(null,42.668,2.348)">+ Nouveau</button></div>`
+                    + (s.filterBySelectedZone && zObj ? `<div class="flex items-center justify-between bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2 text-xs font-bold text-emerald-900"><span>Zone active : ${E(zObj.nom)} (${list.length} poste(s))</span><button class="underline" onclick="s.filterBySelectedZone=false;save();render()">Voir tous</button></div>` : '')
+                    + (list.length ? list.map(p => {
+                        const hid = day().as[p.id];
+                        return `<div class="card ${hid ? 'border-orange-400' : ''}"><div class="flex gap-2"><div class="flex-1" onclick="focusP('${p.id}')"><b>${E(p.numero)}</b> ${E(p.nom)}<div class="text-xs">${zname(p.zoneId)}</div></div>${p.photo ? `<img src="${p.photo}" onclick="big(this.src)" class="w-16 h-12 object-cover rounded">` : ''}</div><div class="flex gap-1 mt-2">${hsel(p.id)}<button class="btn bg-green-900" onclick="pform('${p.id}')">Fiche</button></div>${renderPostKillBox(p.id, hid)}</div>`;
+                    }).join('') : '<p class="text-center text-slate-500 p-4">Aucun poste associé à cette zone.</p>');
+            },
+            battue() {
+                const b = day();
+                const ps = visiblePostes();
+                const n = ps.filter(p => b.as[p.id]).length;
+                const tr = s.hunters.filter(h => h.present && h.role != 'Posté');
+                const zOpts = `<option value="">— Toutes zones —</option>` + s.zones.map(z => `<option value="${E(z.id)}" ${z.id == b.zoneId ? 'selected' : ''}>${E(z.nom)}</option>`).join('');
+                $('v-battue').innerHTML = `<div class="flex items-center justify-between gap-2"><h2 class="font-extrabold text-base">${E(s.name)} – ${fd(D)}</h2><div class="flex gap-1 np"><button onclick="setSession('1')" class="px-3 py-1.5 rounded-xl text-xs font-extrabold ${SESS == '1' ? 'bg-orange-600 text-white' : 'bg-white text-slate-700'}">1re battue</button><button onclick="setSession('2')" class="px-3 py-1.5 rounded-xl text-xs font-extrabold ${SESS == '2' ? 'bg-orange-600 text-white' : 'bg-white text-slate-700'}">2e battue</button></div></div>
+                <p class="hidden print:block">Battue : <b>${SESS == '2' ? '2e' : '1re'}</b> · Secteur : <b>${E(b.secteur)}</b><br>Consignes : <b>${E(b.consignes)}</b></p>
+                <div class="np space-y-2"><select class="in font-bold" onchange="selectDayZone(this.value)">${zOpts}</select><input class="in" placeholder="Secteur / traque du jour" value="${E(b.secteur)}" oninput="day().secteur=this.value;save()"><input class="in" placeholder="Consignes et gibier autorisé" value="${E(b.consignes)}" oninput="day().consignes=this.value;save()">
+                <div class="flex gap-2"><button class="btn bg-orange-600 flex-1" onclick="draw()">🎲 Tirage au sort</button><button class="btn bg-slate-500" onclick="day().as={};save();render()">Vider</button><button class="btn bg-slate-800" onclick="window.print()">🖨️</button></div></div>
+                <div class="text-xs font-bold text-green-900">${n} / ${ps.length} postes occupés${b.zoneId ? ' (zone sélectionnée)' : ''}</div>`
+                    + ps.map(p => {
+                        const hid = b.as[p.id];
+                        const pk = hid ? postKillsToday(p.id, hid) : [];
+                        return `<div class="card ${hid ? 'border-orange-300' : ''}">
+                            <div class="flex items-center gap-2">
+                                <div class="flex-1"><b>${E(p.numero)}</b> ${E(p.nom)}</div>
+                                <div class="w-44">${hsel(p.id)}<span class="hidden print:block font-bold">${E(hn(H(hid)) || 'Libre')}${pk.length ? ' · 🦌 ' + pk.map(k => E(k.sp)).join(', ') : ''}</span></div>
+                            </div>
+                            ${renderPostKillBox(p.id, hid)}
+                        </div>`;
+                    }).join('')
+                    + `<div class="card bg-amber-50"><b>Traqueurs et chefs de battue présents</b><div class="text-xs mt-1">${tr.map(h => E(hn(h)) + ' (' + E(h.role) + ')').join(' • ') || 'Aucun'}</div></div>
+                <button class="btn bg-orange-600 w-full np" onclick="kform()">🦌 Déclarer un prélèvement</button>`;
+            },
+            equipe() {
+                const a = day().as || {};
+                $('v-equipe').innerHTML = `<form onsubmit="addH(event)" class="card grid grid-cols-2 gap-2"><input id="hn" required placeholder="Nom" class="in"><input id="hp" required placeholder="Prénom" class="in"><input id="ht" type="tel" placeholder="Téléphone" class="in"><select id="hr" class="in"><option>Posté</option><option>Traqueur</option><option>Chef de battue</option></select><button class="btn bg-green-900 col-span-2">+ Ajouter le chasseur</button></form>
+                <div class="flex gap-2"><button class="btn bg-green-800" onclick="allP(1)">Tous présents</button><button class="btn bg-slate-500" onclick="allP(0)">Tous absents</button></div>`
+                    + (s.hunters.length ? s.hunters.map(h => {
+                        const pid = Object.keys(a).find(k => a[k] == h.id) || '';
+                        const pObj = pid ? s.postes.find(x => x.id == pid) : null;
+                        const hk = hunterKillsToday(h.id);
+                        return `<div class="card ${h.present ? '' : 'opacity-60'} ${pid ? 'border-orange-300' : ''}">
+                            <div class="flex items-center gap-2">
+                                <div class="flex-1">
+                                    <b>${E(hn(h))}</b> <span class="text-xs">(${E(h.role)})</span>
+                                    ${pObj ? `<div class="text-xs font-extrabold text-orange-700 mt-0.5">📍 ${E(pObj.numero)} ${E(pObj.nom)}</div>` : ''}
+                                    <div class="text-xs text-slate-500">${E(h.tel)}</div>
+                                </div>
+                                <button class="btn ${h.present ? 'bg-green-800' : 'bg-slate-400'}" onclick="tp('${h.id}')">${h.present ? 'Présent' : 'Absent'}</button>
+                                <button onclick="delH('${h.id}')">🗑️</button>
+                            </div>
+                            ${pid ? `<div class="mt-2 pt-2 border-t border-slate-100 flex items-center justify-between gap-2 text-xs">
+                                <div class="flex-1 min-w-0">
+                                    ${hk.length
+                                        ? `<span class="inline-flex flex-wrap items-center gap-1 font-extrabold text-amber-900 bg-amber-100 px-2 py-0.5 rounded-lg">🦌 Prélèvement : ${hk.map(k => E(k.sp) + (k.code ? ' (' + E(k.code) + ')' : '') + (k.br ? ' n°' + E(k.br) : '')).join(' · ')}</span>`
+                                        : `<span class="text-slate-400 font-bold">Prélèvement du jour : aucun</span>`}
+                                </div>
+                                <button class="px-2.5 py-1 rounded-lg bg-orange-600 text-white font-extrabold text-[11px] shrink-0" onclick="kform('${pid}','${h.id}')">+ Prélèvement</button>
+                            </div>` : ''}
+                        </div>`;
+                    }).join('') : '<p class="text-center text-slate-500 p-4">Aucun chasseur pour le moment. Ajoutez-les avec le formulaire ci-dessus.</p>');
+            },
+            gibier() {
+                const o = gs == 'O';
+                const f = o ? 'o' : 'q';
+                const nm = o ? 'ONF' : 'ACCA';
+                const kl = s.kills.filter(k => k.date >= s.season && k.src == gs).sort((a, b) => b.date.localeCompare(a.date));
+                $('v-gibier').innerHTML = `<div class="flex p-1 rounded-2xl bg-white" style="box-shadow:0 2px 10px #0f2e2418">${[['A', 'ACCA'], ['O', 'ONF']].map(([k, l]) => `<button onclick="gs='${k}';R.gibier()" class="flex-1 py-2.5 rounded-xl font-extrabold ${gs == k ? 'text-white' : 'text-slate-500'}" style="${gs == k ? 'background:linear-gradient(135deg,#1b4332,#2d6a4f);box-shadow:0 3px 10px #1b433255' : ''}">${l}</button>`).join('')}</div><h2 class="font-extrabold text-base">Bracelets ${nm} restants</h2><p class="text-xs text-slate-500">Saison depuis le ${fd(s.season)}. Indiquez le nombre de bracelets attribués (${nm}) : le stock baisse à chaque prélèvement.</p><div class="grid grid-cols-2 gap-2">`
+                    + s.tags.map((t, i) => {
+                        const q = t[f];
+                        const k = s.kills.filter(x => x.code == t.c && x.src == gs && x.date >= s.season).length;
+                        const r = q - k;
+                        return `<div class="card ${q && r <= 0 ? 'bg-red-50 border-red-300' : ''}"><div class="text-xs font-bold text-slate-500">${E(t.c)}</div><div class="font-bold text-xs">${E(t.l)}</div><div class="text-4xl font-extrabold ${q && r <= 0 ? 'text-red-600' : 'text-green-800'}">${r}</div><div class="text-[11px] font-bold text-slate-500">restant(s) · ${k} tiré(s)</div><div class="h-2 rounded-full bg-slate-100 mt-1.5 overflow-hidden"><div class="h-full rounded-full" style="width:${q ? Math.max(0, Math.min(100, r / q * 100)) : 0}%;background:${q && r <= 0 ? '#dc2626' : 'linear-gradient(90deg,#2d6a4f,#52b788)'}"></div></div><label>Attribués</label><input type="number" min="0" class="in" value="${q}" onchange="s.tags[${i}].${f}=+this.value;save();R.gibier()"></div>`;
+                    }).join('')
+                    + `</div><button class="btn bg-orange-600 w-full" onclick="kform()">🦌 Déclarer un prélèvement ${nm}</button><h2 class="font-extrabold text-base pt-2">Prélèvements ${nm} de la saison (${kl.length})</h2>` + (kl.map(kcard).join('') || '<p class="text-slate-500 text-center p-3">Aucun prélèvement enregistré.</p>');
+            },
+            histo() {
+                const ds = Object.keys(s.battues).filter(d => {
+                    const rec = ensureDayRecord(d);
+                    return Object.values(rec.sessions).some(sess => Object.keys(sess.as || {}).length || sess.secteur) || s.kills.some(k => k.date == d);
+                }).concat(s.kills.map(k => k.date));
+                const uniq = [...new Set(ds)].sort().reverse();
+                $('v-histo').innerHTML = `<h2 class="font-extrabold text-base">Historique des jours de chasse</h2>` + (uniq.map(d => {
+                    const rec = ensureDayRecord(d);
+                    const s1 = rec.sessions['1'] || { as: {}, secteur: '', consignes: '' };
+                    const s2 = rec.sessions['2'] || { as: {}, secteur: '', consignes: '' };
+                    const totalAs = Object.keys(s1.as || {}).length + Object.keys(s2.as || {}).length;
+                    const ks = s.kills.filter(k => k.date == d);
+                    const renderSess = (lbl, sn, sess) => {
+                        const entries = Object.entries(sess.as || {});
+                        if (!sess.secteur && !entries.length) return '';
+                        return `<div class="mt-1.5 p-2 rounded-xl bg-slate-50"><div class="font-bold">${lbl}${sess.secteur ? ' – ' + E(sess.secteur) : ''}</div><div>${E(sess.consignes || '')}</div>`
+                            + entries.map(([pid, hid]) => {
+                                const p = s.postes.find(x => x.id == pid);
+                                return `<div>${E(p ? p.numero + ' ' + p.nom : 'Poste supprimé')} → <b>${E(hn(H(hid)) || '—')}</b></div>`;
+                            }).join('')
+                            + `<button class="btn bg-green-900 mt-1 text-xs py-1.5 px-3" onclick="D='${d}';SESS='${sn}';$('dt').value=D;go('battue')">Ouvrir (${lbl})</button></div>`;
+                    };
+                    return `<details class="card"><summary class="font-bold">${fd(d)} – ${E(s1.secteur || s2.secteur || 'Battue')} <span class="font-normal text-xs text-slate-500">${totalAs} posté(s), ${ks.length} prélèvement(s)</span></summary><div class="mt-2 text-xs space-y-1">`
+                        + renderSess('1re battue', '1', s1)
+                        + renderSess('2e battue', '2', s2)
+                        + ks.map(kcard).join('') + `</div></details>`;
+                }).join('') || '<p class="text-slate-500 text-center p-4">Aucune battue enregistrée pour l’instant.</p>');
+            },
+            regl() {
+                $('v-regl').innerHTML = `<div class="card"><label>Nom de l’ACCA</label><input class="in" value="${E(s.name)}" oninput="s.name=this.value;save();$('ttl').textContent=s.name"><label>Début de la saison (pour compter les bracelets)</label><input type="date" class="in" value="${s.season}" onchange="s.season=this.value;save()"><label class="flex items-center gap-2 mt-3 cursor-pointer"><input type="checkbox" ${s.showMosset ? 'checked' : ''} onchange="s.showMosset=this.checked;syncMossetLayer();save()"><span>Afficher le contour de Mosset sur la carte</span></label><label class="flex items-center gap-2 mt-2 cursor-pointer"><input type="checkbox" ${s.filterBySelectedZone ? 'checked' : ''} onchange="s.filterBySelectedZone=this.checked;save();render()"><span>Masquer les postes hors de la zone sélectionnée</span></label><label class="flex items-center gap-2 mt-2 cursor-pointer"><input type="checkbox" ${s.showAllZones ? 'checked' : ''} onchange="s.showAllZones=this.checked;save();zones();render()"><span>Afficher toutes les zones sur la carte</span></label></div>
+                <div class="card space-y-2"><b>Sauvegarde &amp; Direct</b><p class="text-xs">Synchronisé en direct avec Firebase (<strong>acca-mosset</strong>) et enregistré dans ce téléphone.</p><button class="btn bg-green-800 w-full" onclick="save(true);alert('Données envoyées en direct !')">☁️ Envoyer vers Firebase maintenant</button><button class="btn bg-green-900 w-full" onclick="backup()">⬇️ Sauvegarder (.json)</button><label class="btn bg-slate-200 block text-center" style="color:#1e293b">⬆️ Restaurer (.json)<input type="file" accept=".json" class="hidden" onchange="restore(this)"></label></div>
+                <button class="btn bg-red-600 w-full" onclick="if(confirm('Tout effacer sur cet appareil ?')){localStorage.removeItem(K);location.reload()}">Tout réinitialiser</button>`;
+            }
+        };
+
+        function draw() {
+            const hs = s.hunters.filter(h => h.present && h.role != 'Traqueur').sort(() => Math.random() - .5);
+            const ps = [...visiblePostes()].sort(() => Math.random() - .5);
+            if (!hs.length) return alert('Aucun chasseur posté présent.');
+            if (!ps.length) return alert('Aucun poste visible dans la zone sélectionnée.');
+            const b = day();
+            b.as = {};
+            hs.slice(0, ps.length).forEach((h, i) => b.as[ps[i].id] = h.id);
+            save();
+            render();
+        }
+
+        /* ---------- ÉQUIPE ---------- */
+        function addH(e) {
+            e.preventDefault();
+            s.hunters.push({
+                id: 'u' + Date.now(),
+                nom: $('hn').value.trim(),
+                prenom: $('hp').value.trim(),
+                tel: $('ht').value.trim(),
+                role: $('hr').value,
+                present: true
+            });
+            save();
+            render();
+        }
+
+        function tp(id) {
+            const h = H(id);
+            h.present = !h.present;
+            save();
+            render();
+        }
+
+        function allP(v) {
+            s.hunters.forEach(h => h.present = !!v);
+            save();
+            render();
+        }
+
+        function delH(id) {
+            if (!confirm('Supprimer ce chasseur ?')) return;
+            s.hunters = s.hunters.filter(h => h.id != id);
+            Object.values(s.battues).forEach(rec => {
+                if (!rec) return;
+                if (rec.as) { for (const k in rec.as) if (rec.as[k] == id) delete rec.as[k]; }
+                if (rec.sessions) Object.values(rec.sessions).forEach(sess => {
+                    if (sess && sess.as) { for (const k in sess.as) if (sess.as[k] == id) delete sess.as[k]; }
+                });
+            });
+            save();
+            render();
+        }
+
+        /* ---------- PRÉLÈVEMENTS ---------- */
+        const kcard = k => `<div class="flex gap-2 items-center bg-slate-50 border rounded-xl p-1.5">${k.photo ? `<img src="${k.photo}" onclick="big(this.src)" class="w-14 h-14 object-cover rounded">` : '<div class="w-14 h-14 bg-slate-200 rounded flex items-center justify-center">🦌</div>'}<div class="flex-1 text-xs"><b>${E(k.sp)}</b> <span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded-md ${k.src == 'O' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}">${k.src == 'O' ? 'ONF' : 'ACCA'}</span> ${k.code ? '(' + E(k.code) + ')' : ''}${k.br ? ' n°' + E(k.br) : ''}<br>${fd(k.date)} · ${E(k.poste)} · ${E(k.tireur)}${k.w ? ' · ' + E(k.w) + ' kg' : ''}</div><button onclick="delK('${k.id}')">🗑️</button></div>`;
+
+        function kform(prePid = '', preHid = '') {
+            PH = '';
+            const resolvedHid = preHid || (prePid ? (day().as[prePid] || '') : '');
+            const postList = s.postes.some(p => p.id == prePid) && !visiblePostes().some(p => p.id == prePid)
+                ? s.postes
+                : visiblePostes();
+            M(`<h3 class="font-extrabold text-base">Prélèvement du ${fd(D)}</h3>
+            <label>Animal</label><select id="k-a" class="in">${ANI.map(([n, c], i) => `<option value="${i}">${n}${c ? ' (' + c + ')' : ' (sans bracelet)'}</option>`).join('')}</select>
+            <label>Bracelet de</label><select id="k-s" class="in"><option value="A" ${gs == 'A' ? 'selected' : ''}>ACCA</option><option value="O" ${gs == 'O' ? 'selected' : ''}>ONF</option></select>
+            <label>Poste</label><select id="k-p" class="in" onchange="$('k-h').value=day().as[this.value]||''"><option value="">—</option>${postList.map(p => `<option value="${p.id}" ${p.id == prePid ? 'selected' : ''}>${E(p.numero)} ${E(p.nom)}</option>`).join('')}</select>
+            <label>Tireur</label><select id="k-h" class="in"><option value="">—</option>${s.hunters.map(h => `<option value="${h.id}" ${h.id == resolvedHid ? 'selected' : ''}>${E(hn(h))}</option>`).join('')}</select>
+            <div class="grid grid-cols-2 gap-2"><div><label>Poids (kg)</label><input id="k-w" type="number" class="in"></div><div><label>N° du bracelet</label><input id="k-b" class="in"></div></div>
+            <label>Photo de l’animal</label><input type="file" accept="image/*" onchange="photo(this,'k-i')"><img id="k-i" class="hidden w-full h-40 object-cover rounded mt-1">
+            <div class="flex gap-2 pt-2"><button class="btn bg-slate-300 ml-auto" style="color:#1e293b" onclick="closeM()">Annuler</button><button class="btn bg-green-900" onclick="saveKill()">Enregistrer</button></div>`);
+        }
+
+        function saveKill() {
+            const [n, c] = ANI[$('k-a').value];
+            const pid = $('k-p').value;
+            const hid = $('k-h').value;
+            const p = s.postes.find(x => x.id == pid);
+            const h = H(hid);
+            const t = s.tags.find(x => x.c == c);
+            const sr = $('k-s').value;
+            const q = t ? t[sr == 'O' ? 'o' : 'q'] : 0;
+            if (t && q && q - s.kills.filter(x => x.code == c && x.src == sr && x.date >= s.season).length <= 0 && !confirm('Plus de bracelet ' + c + ' ' + (sr == 'O' ? 'ONF' : 'ACCA') + ' disponible. Enregistrer quand même ?')) return;
+            s.kills.push({
+                id: 'k' + Date.now(),
+                date: D,
+                session: SESS,
+                src: sr,
+                sp: n,
+                code: c,
+                posteId: pid || '',
+                hunterId: hid || '',
+                poste: p ? p.numero + ' ' + p.nom : '',
+                tireur: hn(h),
+                w: $('k-w').value,
+                br: $('k-b').value,
+                photo: PH
+            });
+            save();
+            closeM();
+            render();
+        }
+
+        function delK(id) {
+            if (confirm('Supprimer ce prélèvement ? Le bracelet redevient disponible.')) {
+                s.kills = s.kills.filter(k => k.id != id);
+                save();
+                render();
+            }
+        }
+
+        /* ---------- SAUVEGARDE ---------- */
+        function backup() {
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(new Blob([JSON.stringify(s)], { type: 'application/json' }));
+            a.download = 'ACCA_Mosset_' + D + '.json';
+            a.click();
+        }
+
+        function restore(i) {
+            const f = i.files[0];
+            if (!f) return;
+            const r = new FileReader();
+            r.onload = e => {
+                try {
+                    const d = JSON.parse(e.target.result);
+                    if (!Array.isArray(d.postes) || !Array.isArray(d.hunters)) throw 0;
+                    s = normalizeState(d);
+                    save();
+                    location.reload();
+                } catch (x) {
+                    alert('Fichier invalide.');
+                }
+            };
+            r.readAsText(f);
+        }
+
+        $('dt').value = D;
+        $('dt').onchange = e => {
+            if (e.target.value) {
+                D = e.target.value;
+                const rec = ensureDayRecord(D);
+                SESS = rec.activeSession || '1';
+                if ($('ses-sel')) $('ses-sel').value = SESS;
+                zones();
+                render();
+            }
+        };
+        initMap();
+        go('carte');
+    </script>
+</body>
+</html>
